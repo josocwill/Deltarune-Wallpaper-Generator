@@ -15,16 +15,23 @@ from json import load
 if not isdir("./assets"):
     mkdir("./assets")
 characters = listdir("./assets")
+vis = tk.Tk()
+
+errortext = tk.StringVar()
 for c in characters:
-    if c[-4:] == ".zip":
-        zip = ZipFile("./assets/" + c, 'r')
-        zip.extractall("./assets/")
-        zip.close()
-        remove("./assets/" + c)
+    if not isdir("./assets/"+c):
+        ext = c.split(".")[-1]
+        if ext == "zip":
+            zip = ZipFile("./assets/" + c, 'r')
+            zip.extractall("./assets/")
+            zip.close()
+            remove("./assets/" + c)
+        else:
+            characters.remove(c)
+            errortext.set("Unexpected file in assets folder: " + c)
 
 characters = listdir("./assets/")
 
-vis = tk.Tk()
 vis.attributes("-fullscreen", 1)
 vis.title("Super cool wallpaper visualizer")
 
@@ -48,7 +55,6 @@ img = Image.new("RGBA", (wid, hei), "#000F")
 tkimg = ImageTk.PhotoImage(img)
 imgdisplay = tk.Label(vis, image=tkimg)
 imgdisplay.place(relwidth=1, relheight=1)
-
 
 chances:dict[str, tk.IntVar] = {}
 scales:dict[str, tk.Scale] = {}
@@ -130,7 +136,7 @@ addimgbtn.place(width=-20, relwidth=1/columns, x=20, y=70+(len(characters)%16)*4
 def openfolder(event):
     root.attributes("-topmost", 0)
     addimgbtn.config(text="Restart program to update", state="normal", fg="#F00")
-    Popen("explorer ./assets")
+    Popen("explorer .\\assets")
 
 def onenterbtn(event:tk.Event):
     event.widget.config(fg="#FF0", activeforeground="#FF0")
@@ -164,12 +170,18 @@ spritescalescale = tk.Scale(
     )
 spritescalescale.place(width=-200, relwidth=1, x=80)
 darkness = tk.Variable(vis, 0)
+darkerror = False
 def setdarkness(*args):
-    global img, tkimg
+    global img, tkimg, darkerror
     aux = Brightness(img).enhance(1-float(darkness.get()))
     tkimg = ImageTk.PhotoImage(aux)
-    
     imgdisplay.config(image=tkimg)
+    if darkness.get() == "1.00":
+        errortext.set("Darkness set to 1. Image is black.")
+        darkerror = True
+    elif darkerror:
+        errortext.set("")
+        darkerror = False
     #vis.update()
 darknessbar = tk.Scale(
     vis,
@@ -203,6 +215,7 @@ errorlabel = tk.Label(
     font=(font, 13),
     background="#000",
     foreground="#F00",
+    textvariable=errortext
     )
 errorlabel.place(x=0, y=-40, relx=1, rely=1, anchor=tk.SE)
 
@@ -222,7 +235,16 @@ cancelbtn.bind("<Button-1>", cancelgeneration)
 running = False
 
 def generate(event):
-    global characters, chances, spritescale, tkimg, wid, hei, imgdisplay, img, countinglabel, pbar, root, running
+    global characters, chances, spritescale, tkimg, wid, hei, imgdisplay, img, countinglabel, pbar, root, running, errortext
+    #root.geometry(f"{columns*300+50}x0")
+    chancelist = []
+    scale = spritescale.get()
+    for c in characters:
+        chancelist += [c]*chances[c].get()
+    spramount = len(chancelist)
+    if spramount == 0:
+        errortext.set("No characters were selected")
+        return None
     countinglabel.place(y=15)
     cancelbtn.place(y=15)
     generatebtn.config(fg="#888")
@@ -230,14 +252,8 @@ def generate(event):
     generatebtn.unbind("<Leave>")
     generatebtn.unbind("<Button-1>")
     root.iconify()
-    #root.geometry(f"{columns*300+50}x0")
-    chancelist = []
-    scale = spritescale.get()
-    img = Image.new("RGBA", (wid, hei), "#000F")
-    for c in characters:
-        chancelist += [c]*chances[c].get()
+    #img = Image.new("RGBA", (wid, hei), "#000F")
 
-    spramount = len(chancelist)
     pbar.config(maximum=spramount, value=0)
     pbar.place(y=0)
     running = True
@@ -245,7 +261,11 @@ def generate(event):
         if not running:
             break
         char = chancelist.pop(int(ran()*len(chancelist)))
-        aux = Image.open("./assets/" + char + "/" + choice(listdir("./assets/" + char)))
+        try:
+            aux = Image.open("./assets/" + char + "/" + choice(listdir("./assets/" + char)))
+        except Exception as e:
+            errortext.set(str(e))
+            continue
         aux = aux.resize((aux.size[0]*scale, aux.size[1]*scale), Image.Resampling.NEAREST)
         img.alpha_composite(aux, ((int(ran()*(wid+aux.size[0]))-aux.size[0])//scale*scale, (int(ran()*(hei+aux.size[1]))-aux.size[1])//scale*scale))
         if i % 10 == 0:
@@ -257,6 +277,9 @@ def generate(event):
                 imgdisplay.config(image=tkimg)
                 vis.update()
     
+    tkimg = ImageTk.PhotoImage(img)
+    imgdisplay.config(image=tkimg)
+    vis.update()
     setdarkness()
     countinglabel.place(y=-100)
     cancelbtn.place(y=-100)
@@ -298,10 +321,29 @@ savebtn = tk.Button(
     text="* Save...",
     justify=tk.LEFT,
     anchor=tk.W,
-    **style
+    **style,
+    **btnstyle
     )
 savebtn.bind("<Button-1>", save)
 savebtn.place(x=-115,y=35, width=110, relx=1, height=20)
+
+def reset(event):
+    global img, wid, hei, tkimg
+    img = Image.new("RGBA", (wid, hei), "#000")
+    tkimg = ImageTk.PhotoImage(img)
+    imgdisplay.config(image=tkimg)
+    vis.update()
+
+resetbtn = tk.Button(
+    root,
+    text= "* Reset",
+    justify=tk.LEFT,
+    anchor=tk.W,
+    **style,
+    **btnstyle
+    )
+resetbtn.bind("<Button-1>", reset)
+resetbtn.place(x=-115, y=55, width=110, relx=1, height=20)
 
 def quit(event):
     root.quit()
