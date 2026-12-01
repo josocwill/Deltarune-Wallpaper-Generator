@@ -52,6 +52,7 @@ root.config(bg="#000")
 wid = root.winfo_screenwidth()
 hei = root.winfo_screenheight()
 img = Image.new("RGBA", (wid, hei), "#000F")
+previmgs = []
 tkimg = ImageTk.PhotoImage(img)
 imgdisplay = tk.Label(vis, image=tkimg)
 imgdisplay.place(relwidth=1, relheight=1)
@@ -235,7 +236,7 @@ cancelbtn.bind("<Button-1>", cancelgeneration)
 running = False
 
 def generate(event):
-    global characters, chances, spritescale, tkimg, wid, hei, imgdisplay, img, countinglabel, pbar, root, running, errortext
+    global characters, chances, spritescale, tkimg, wid, hei, imgdisplay, img, countinglabel, pbar, root, running, errortext, previmgs
     #root.geometry(f"{columns*300+50}x0")
     chancelist = []
     scale = spritescale.get()
@@ -248,12 +249,17 @@ def generate(event):
     countinglabel.place(y=15)
     cancelbtn.place(y=15)
     generatebtn.config(fg="#888")
-    generatebtn.unbind("<Enter>")
-    generatebtn.unbind("<Leave>")
     generatebtn.unbind("<Button-1>")
     root.iconify()
-    #img = Image.new("RGBA", (wid, hei), "#000F")
-
+    previmgs += [img.copy()]
+    undobtn.bind("<Enter>", onenterbtn)
+    undobtn.bind("<Leave>", onleavebtn)
+    undobtn.config(
+        foreground="#FFF",
+        activeforeground="#FFF"
+    )
+    if len(previmgs) > 15:
+        previmgs.pop(0)
     pbar.config(maximum=spramount, value=0)
     pbar.place(y=0)
     running = True
@@ -277,9 +283,6 @@ def generate(event):
                 imgdisplay.config(image=tkimg)
                 vis.update()
     
-    tkimg = ImageTk.PhotoImage(img)
-    imgdisplay.config(image=tkimg)
-    vis.update()
     setdarkness()
     countinglabel.place(y=-100)
     cancelbtn.place(y=-100)
@@ -287,8 +290,6 @@ def generate(event):
     root.deiconify()
     #root.geometry(f"{columns*300+50}x{60 + min(16, len(characters)+1)*50}")
     generatebtn.config(fg="#FFF")
-    generatebtn.bind("<Enter>", onenterbtn)
-    generatebtn.bind("<Leave>", onleavebtn)
     generatebtn.bind("<Button-1>", generate)
 
 
@@ -314,7 +315,7 @@ generatebtn = tk.Button(
     **btnstyle
     )
 generatebtn.bind("<Button-1>", generate)
-generatebtn.place(x=-115, y=15, width=110, relx=1, height=20)
+generatebtn.place(x=-115, y=5, width=110, relx=1, height=20)
 
 savebtn = tk.Button(
     root,
@@ -325,10 +326,17 @@ savebtn = tk.Button(
     **btnstyle
     )
 savebtn.bind("<Button-1>", save)
-savebtn.place(x=-115,y=35, width=110, relx=1, height=20)
+savebtn.place(x=-115,y=25, width=110, relx=1, height=20)
 
 def reset(event):
-    global img, wid, hei, tkimg
+    global img, wid, hei, tkimg, previmgs
+    previmgs += [img.copy()]
+    undobtn.config(
+        foreground="#FFF",
+        activeforeground="#FFF"
+    )
+    if len(previmgs) > 15:
+        previmgs.pop(0)
     img = Image.new("RGBA", (wid, hei), "#000")
     tkimg = ImageTk.PhotoImage(img)
     imgdisplay.config(image=tkimg)
@@ -343,8 +351,26 @@ resetbtn = tk.Button(
     **btnstyle
     )
 resetbtn.bind("<Button-1>", reset)
-resetbtn.place(x=-115, y=55, width=110, relx=1, height=20)
+resetbtn.place(x=-115, y=45, width=110, relx=1, height=20)
 
+def undo(event):
+    global previmgs, img
+    if len(previmgs) == 0:
+        errortext.set("No history")
+        return None
+    img = previmgs.pop()
+    setdarkness()
+
+undobtn = tk.Button(
+    root,
+    text= "* Undo",
+    justify=tk.LEFT,
+    anchor=tk.W,
+    **style,
+    **btnstyle
+)
+undobtn.place(x=-115, y=65, width=110, relx=1, height=20)
+undobtn.bind("<Button-1>", undo)
 def quit(event):
     root.quit()
 
